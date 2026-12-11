@@ -1,0 +1,45 @@
+-- Migration 0013: Subscription Day Type + Smart Attendance Check-In/
+-- Check-Out Integration (Phase 11.1).
+--
+-- Two independent, purely additive schema changes bundled in one
+-- migration since both belong to this one cohesive phase — the same
+-- "multiple related additive changes in one migration" precedent
+-- migration 0011 already set for `financial_transactions` +
+-- `child_subscriptions`. Neither migration 0009 nor migration 0012 is
+-- edited.
+--
+-- `subscription_plans.day_type` — whether a plan represents a
+-- half-day or full-day attendance schedule. This is a *new*, distinct
+-- concept from `subscription_type` (the billing period: Mensuel/
+-- Trimestriel/Semestriel/Annuel/Autre) — the two were never the same
+-- thing, so neither is repurposed; `subscription_type` keeps its
+-- exact existing meaning and column.
+--
+-- `NOT NULL DEFAULT 'FULL_DAY'`: SQLite applies this default to every
+-- existing row at the moment this `ALTER TABLE` runs, so every plan
+-- created before this concept existed is backfilled to FULL_DAY
+-- immediately and the application stays usable right after upgrade —
+-- no separate backfill UPDATE statement is needed (unlike migration
+-- 0011's `paid_amount`/`remaining_amount`/`payment_status`, which had
+-- to stay nullable because their backfill value depends on each row's
+-- own `amount_paid`; here every pre-existing row gets the exact same
+-- default, which `ADD COLUMN ... DEFAULT` handles directly). FULL_DAY
+-- was chosen over HALF_DAY as the default because defaulting an
+-- actually-full-time plan to HALF_DAY risks the attendance system
+-- checking a still-present child out at noon — a worse failure mode
+-- in a childcare context than a full-time-default child simply
+-- staying "checked in" a few hours longer than a HALF_DAY plan would
+-- have allowed. No financial/business data depends on this value
+-- (payment state is explicitly never part of this decision — see
+-- `attendance_service::resolve_day_type_for_attendance`), so this
+-- default is a safe, routine migration choice.
+ALTER TABLE subscription_plans
+    ADD COLUMN day_type TEXT NOT NULL DEFAULT 'FULL_DAY' CHECK (day_type IN ('HALF_DAY', 'FULL_DAY'));
+
+-- `attendance_records.check_out_time` — the barcode check-out moment,
+-- recorded on the *same* row as `check_in_time` (migration 0012),
+-- never a second row for the same child/day — the existing
+-- `UNIQUE(child_id, date)` index already guarantees that. Nullable,
+-- exactly like `check_in_time`: a record with no checkout yet, or one
+-- that will never need one (ABSENT/EXCUSED), simply has `NULL` here.
+ALTER TABLE attendance_records ADD COLUMN check_out_time TEXT;

@@ -1,0 +1,39 @@
+-- Migration 0008: connect `children` to `classes` (Phase 10.3) — "every
+-- child in the daycare should belong to a class."
+--
+-- Relationship design: a child belongs to *at most one* class at a time,
+-- and a class holds many children — a plain many-to-one, so a single
+-- nullable foreign key column on `children` is the correct model here,
+-- not a dedicated join table (a join table would exist only to enforce
+-- "one class per child," which a nullable FK column already guarantees
+-- for free — the same reasoning that made `child_parents` a real join
+-- table for its own genuinely many-to-many relationship does *not*
+-- apply here).
+--
+-- Nullable, not `NOT NULL`: many existing rows (and any newly created
+-- child left unassigned) legitimately have no class yet — "Aucune
+-- classe affectée" is a normal, expected state, not an error. This is
+-- purely additive to the existing `children` table (`ALTER TABLE ADD
+-- COLUMN`, empirically verified against the bundled SQLite before this
+-- migration was written) — no existing row is touched, rewritten, or
+-- has any other column modified.
+--
+-- `ON DELETE SET NULL`: if a class is ever deleted, its children are
+-- simply unassigned (`class_id` becomes `NULL`) rather than the delete
+-- being blocked or the child rows being destroyed — the opposite
+-- default SQLite applies to `classes.teacher_id` (migration 0007's own
+-- "NO ACTION" default, chosen there specifically to *block* deleting an
+-- in-use teacher). The two relationships have different safety
+-- requirements: losing a class must never lose a child, but a class
+-- should never be deletable out from under its assigned teacher.
+--
+-- `children.group_name` (migration 0001) is deliberately left
+-- untouched — it remains the free-text legacy field for any child not
+-- yet migrated to a real `class_id`, exactly as documented at the time
+-- migration 0001 introduced it ("will become a foreign key once a
+-- dedicated `groups` table exists" — this is that table, but converting
+-- existing `group_name` values into real `class_id` references is a
+-- data-migration decision this phase does not make unilaterally).
+ALTER TABLE children ADD COLUMN class_id INTEGER REFERENCES classes (id) ON DELETE SET NULL;
+
+CREATE INDEX idx_children_class_id ON children (class_id);

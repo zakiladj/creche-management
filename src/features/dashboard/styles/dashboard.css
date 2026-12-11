@@ -1,0 +1,98 @@
+/*
+ * Dashboard-scoped styling only (rule 23 spirit: colors are CSS variables,
+ * never hard-coded in a component). Everything lives under
+ * `.dashboard-root`, so nothing here can leak into another page; the global
+ * tokens in `src/index.css` are untouched. Motion is restrained
+ * (150–250 ms, transform/opacity only) and fully disabled under
+ * `prefers-reduced-motion`.
+ */
+.dashboard-root {
+  --dash-blue: oklch(0.58 0.17 255);
+  --dash-teal: oklch(0.62 0.12 185);
+  --dash-violet: oklch(0.58 0.18 295);
+  --dash-cyan: oklch(0.66 0.12 220);
+  --dash-amber: oklch(0.72 0.15 75);
+  --dash-green: oklch(0.6 0.14 152);
+  --dash-red: oklch(0.58 0.2 25);
+  --dash-track: color-mix(in oklab, var(--muted-foreground) 14%, transparent);
+  --dash-grid: color-mix(in oklab, var(--muted-foreground) 22%, transparent);
+}
+
+.dark .dashboard-root {
+  --dash-blue: oklch(0.7 0.15 255);
+  --dash-teal: oklch(0.74 0.12 185);
+  --dash-violet: oklch(0.72 0.16 295);
+  --dash-cyan: oklch(0.78 0.11 220);
+  --dash-amber: oklch(0.8 0.14 78);
+  --dash-green: oklch(0.74 0.14 152);
+  --dash-red: oklch(0.7 0.18 25);
+}
+
+/* Accent resolution: a card/element picks one color via a modifier. */
+.dashboard-root [data-accent="blue"] { --accent: var(--dash-blue); }
+.dashboard-root [data-accent="teal"] { --accent: var(--dash-teal); }
+.dashboard-root [data-accent="violet"] { --accent: var(--dash-violet); }
+.dashboard-root [data-accent="cyan"] { --accent: var(--dash-cyan); }
+.dashboard-root [data-accent="amber"] { --accent: var(--dash-amber); }
+.dashboard-root [data-accent="green"] { --accent: var(--dash-green); }
+.dashboard-root [data-accent="red"] { --accent: var(--dash-red); }
+
+.dash-accent-icon {
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.dash-accent-text { color: var(--accent); }
+.dash-accent-fill { background: var(--accent); }
+
+/* Interactive surfaces: one consistent hover / focus / active language. */
+.dash-interactive {
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+.dash-interactive:hover {
+  transform: translateY(-1px);
+  background-color: color-mix(in oklab, var(--accent, var(--primary)) 7%, var(--card));
+}
+.dash-interactive:active { transform: translateY(0); }
+.dash-interactive:focus-visible {
+  outline: 2px solid var(--accent, var(--ring));
+  outline-offset: 2px;
+}
+
+/* Entrance + chart motion. */
+@keyframes dash-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.dash-rise { animation: dash-rise 220ms ease-out both; }
+
+@keyframes dash-grow-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.dash-bar { transform-origin: bottom; animation: dash-grow-y 240ms ease-out both; }
+
+@keyframes dash-draw {
+  from { stroke-dashoffset: var(--dash-length, 600); }
+  to { stroke-dashoffset: 0; }
+}
+.dash-line { stroke-dasharray: var(--dash-length, 600); animation: dash-draw 250ms ease-out both; }
+
+@keyframes dash-spin { to { transform: rotate(360deg); } }
+.dash-spin { animation: dash-spin 800ms linear infinite; }
+
+@keyframes dash-fill-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.dash-meter { transform-origin: left; animation: dash-fill-x 240ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-root *,
+  .dashboard-root *::before,
+  .dashboard-root *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .dash-interactive:hover { transform: none; }
+}
